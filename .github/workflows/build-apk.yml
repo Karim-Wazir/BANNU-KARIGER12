@@ -1,0 +1,53 @@
+
+name: Build Bannu Kariger APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Extract ZIP
+        run: |
+          mkdir extracted
+          unzip -q "Bannu kariger.zip" -d extracted
+          echo "PROJECT_DIR=$(dirname "$(find extracted -name package.json -print -quit)")" >> $GITHUB_ENV
+
+      - name: Install dependencies
+        run: |
+          cd "$PROJECT_DIR"
+          npm install
+
+      - name: Build and Sync
+        run: |
+          cd "$PROJECT_DIR"
+          npm run build
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR/android"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bannu-Kariger-APK
+          path: "**/android/app/build/outputs/apk/debug/app-debug.apk"
