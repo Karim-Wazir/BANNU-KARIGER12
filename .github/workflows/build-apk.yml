@@ -9,10 +9,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -23,21 +23,30 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Extract ZIP
+      - name: Extract project ZIP
         run: |
           mkdir extracted
           unzip -q "Bannu kariger.zip" -d extracted
-          echo "PROJECT_DIR=$(dirname "$(find extracted -name package.json -print -quit)")" >> $GITHUB_ENV
+          PROJECT_DIR=$(dirname "$(find extracted -name package.json -print -quit)")
+          if [ ! -f "$PROJECT_DIR/package.json" ]; then
+            echo "package.json not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
       - name: Install dependencies
         run: |
           cd "$PROJECT_DIR"
           npm install
 
-      - name: Build and Sync
+      - name: Build web app
         run: |
           cd "$PROJECT_DIR"
           npm run build
+
+      - name: Sync Android
+        run: |
+          cd "$PROJECT_DIR"
           npx cap sync android
 
       - name: Build APK
@@ -46,8 +55,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
+      - name: Prepare APK
+        run: |
+          mkdir output
+          cp "$PROJECT_DIR/android/app/build/outputs/apk/debug/app-debug.apk" output/Bannu-Kariger.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Bannu-Kariger-APK
-          path: "**/android/app/build/outputs/apk/debug/app-debug.apk"
+          path: output/Bannu-Kariger.apk
